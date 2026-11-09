@@ -39,3 +39,9 @@ services:
     restart: always
     ports:
       - 6011:8080
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.210.144.0/20
