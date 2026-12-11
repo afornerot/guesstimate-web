@@ -88,6 +88,24 @@ class ProjectController extends AbstractController
         ]);
     }
 
+    #[Route('/project/{id}/summary', name: 'app_project_summary')]
+    public function summary(int $id): Response
+    {
+        $project = $this->projectRepository->find($id);
+        $this->checkPermission($project);
+        $gproject = [];
+        $gproject['project'] = $project;
+        $gproject['guesstimate'] = $this->guesstimateService->getSummary($project);
+
+        return $this->render('project/summary.html.twig', [
+            'usemenu' => true,
+            'usesidebar' => false,
+            'title' => 'Synthèse Client - '.$project->getTitle(),
+            'routecancel' => 'app_project_view',
+            'project' => $gproject,
+        ]);
+    }
+
     #[Route('/project/update/{id}', name: 'app_project_update')]
     public function update(int $id, Request $request): Response
     {

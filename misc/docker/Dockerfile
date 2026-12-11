@@ -3,7 +3,7 @@ FROM golang:alpine AS builder
 RUN apk add --no-cache git
 RUN go install github.com/bornholm/guesstimate/cmd/guesstimate@latest
 
-FROM reg.cadoles.com/envole/nineapache:8.2
+FROM reg.cadoles.com/envole/nineapache:8.5
 
 USER root
 

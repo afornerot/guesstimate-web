@@ -1,0 +1,252 @@
+{% extends 'base.html.twig' %}
+
+{% block title %} = {{title}}{% endblock %}
+
+{% block body %}
+    <h1>{{title}}</h1>
+    <a href="{{ path(routecancel, {id: project.project.id}) }}" class="btn btn-secondary mb-3">Retour au Projet</a>
+
+    <div class="card mb-3">
+        <div class="card-header bg-primary text-white">
+            <h3>Estimation retenue (confiance 99.7%)</h3>
+        </div>
+        <div class="card-body text-center">
+            <h1 class="display-1">{{ project.guesstimate.statistics.confidence997.min }}</h1>
+            <p class="lead">jour(s)-homme</p>
+            <p class="text-muted">Soit environ {{ project.guesstimate.costs.min.cost|number_format(0, ',', ' ') }} {{ project.guesstimate.costs.currency }} HT</p>
+        </div>
+    </div>
+
+    {% set total997 = project.guesstimate.statistics.confidence997.min %}
+
+    {% set categoryPessimistSums = {} %}
+    {% for task in project.guesstimate.tasks %}
+        {% set catId = task.category %}
+        {% if categoryPessimistSums[catId] is not defined %}
+            {% set categoryPessimistSums = categoryPessimistSums|merge({(catId): 0}) %}
+        {% endif %}
+        {% set categoryPessimistSums = categoryPessimistSums|merge({(catId): categoryPessimistSums[catId] + task.estimations.pessimistic}) %}
+    {% endfor %}
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="mb-0">Détail par tâche</h3>
+            <button type="button" class="btn btn-light btn-sm" onclick="copyTableToMarkdown()">
+                <i class="fas fa-copy"></i> Copier en Markdown
+            </button>
+        </div>
+                <div class="card-body">
+                    <table id="tasksTable" class="table table-striped table-bordered table-hover mb-0" style="width:100%">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Tâche</th>
+                        <th>Catégorie</th>
+                        <th class="text-end">Estimation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set currentCategory = null %}
+                    {% set previousCategoryLabel = '' %}
+                    {% set catPessimistSum = 0 %}
+                    {% set cat997Time = 0 %}
+                    {% set catTotalEstimated = 0 %}
+                    {% set grandTotalEstimated = 0 %}
+                    
+                    {% for task in project.guesstimate.tasks|sort((a, b) => a.category <=> b.category) %}
+                        {% if currentCategory != task.category and currentCategory is not null %}
+                            <tr class="table-secondary fw-bold">
+                                <td colspan="2">Total {{ previousCategoryLabel }}</td>
+                                <td class="text-end">{{ catTotalEstimated|round(1) }}</td>
+                            </tr>
+                            {% set catTotalEstimated = 0 %}
+                        {% endif %}
+
+                        {% if currentCategory != task.category %}
+                            {% set currentCategory = task.category %}
+                            {% set previousCategoryLabel = task.categoryLabel %}
+                            {% set catPessimistSum = 0 %}
+                            {% set cat997Time = 0 %}
+                            {% for cat in project.guesstimate.categoryDistribution %}
+                                {% if cat.categoryId == task.category %}
+                                    {% set cat997Time = (cat.percentage * total997 / 100) %}
+                                {% endif %}
+                            {% endfor %}
+                        {% endif %}
+
+                        {% set catPessimistSum = catPessimistSum + task.estimations.pessimistic %}
+
+                        {% set taskCatPessimistSum = 0 %}
+                        {% for t in project.guesstimate.tasks %}
+                            {% if t.category == task.category %}
+                                {% set taskCatPessimistSum = taskCatPessimistSum + t.estimations.pessimistic %}
+                            {% endif %}
+                        {% endfor %}
+
+                        {% set taskEstimated = (task.estimations.pessimistic / taskCatPessimistSum * cat997Time) %}
+                        {% set catTotalEstimated = catTotalEstimated + taskEstimated %}
+                        {% set grandTotalEstimated = grandTotalEstimated + taskEstimated %}
+                        
+                        <tr>
+                            <td>{{ task.label }}</td>
+                            <td>{{ task.categoryLabel }}</td>
+                            <td class="text-end">{{ taskEstimated|round(1) }}</td>
+                        </tr>
+                    {% endfor %}
+
+                    {% if currentCategory is not null %}
+                        <tr class="table-secondary fw-bold">
+                            <td colspan="2">Total {{ previousCategoryLabel }}</td>
+                            <td class="text-end">{{ cat997Time|round(1) }}</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+                <tfoot class="table-dark">
+                    <tr>
+                        <td colspan="2"><strong>TOTAL GÉNÉRAL</strong></td>
+                        <td class="text-end"><strong>{{ grandTotalEstimated|round(1) }}</strong></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h4>Répartition par catégorie</h4>
+                </div>
+                <div class="card-body">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h4>Récapitulatif financier</h4>
+                </div>
+                <div class="card-body">
+                    <table class="table table-hover mb-0">
+                        <tbody>
+                            <tr>
+                                <td>Coût par jour-homme</td>
+                                <td class="text-end">{{ project.guesstimate.costs.currency }} {{ (project.guesstimate.costs.min.cost / project.guesstimate.statistics.confidence997.min)|number_format(2, ',', ' ') }}</td>
+                            </tr>
+                            <tr class="table-primary">
+                                <td><strong>Estimation retenue</strong></td>
+                                <td class="text-end"><strong>{{ project.guesstimate.costs.min.cost|number_format(0, ',', ' ') }} {{ project.guesstimate.costs.currency }} HT</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block localscript %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+function copyTableToMarkdown() {
+    const table = document.getElementById('tasksTable');
+    if (!table) {
+        alert('Table non trouvée');
+        return;
+    }
+    
+    let markdown = '| Tâche | Catégorie | Estimation |\n| --- | --- | ---: |\n';
+    
+    const tbody = table.tBodies[0];
+    for (let i = 0; i < tbody.rows.length; i++) {
+        const row = tbody.rows[i];
+        const cells = row.cells;
+        const cellCount = cells.length;
+        
+        if (cellCount >= 2) {
+            const text = cells[0].textContent.trim();
+            const isTotal = text.indexOf('Total') === 0;
+            const estimation = cellCount >= 3 ? cells[2].textContent.trim() : cells[1].textContent.trim();
+            
+            if (isTotal) {
+                markdown += '| **' + text + '** | | **' + estimation + '** |\n';
+            } else {
+                const categorie = cellCount >= 3 ? cells[1].textContent.trim() : '';
+                markdown += '| ' + text + ' | ' + categorie + ' | ' + estimation + ' |\n';
+            }
+        }
+    }
+    
+    const tfoot = table.tFoot;
+    if (tfoot && tfoot.rows[0].cells.length >= 2) {
+        const cells = tfoot.rows[0].cells;
+        const cellCount = cells.length;
+        const estimation = cellCount >= 3 ? cells[2].textContent.trim() : cells[1].textContent.trim();
+        markdown += '| **' + cells[0].textContent.trim() + '** | | **' + estimation + '** |';
+    }
+    
+    function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function() {
+                alert('Tableau copié en Markdown !');
+            }).catch(function() {
+                fallbackCopy(text);
+            });
+        } else {
+            fallbackCopy(text);
+        }
+    }
+    
+    function fallbackCopy(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            document.execCommand('copy');
+            alert('Tableau copié en Markdown !');
+        } catch (e) {
+            alert('Erreur lors de la copie');
+        }
+        document.body.removeChild(textarea);
+    }
+    
+    copyToClipboard(markdown);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    {% if project.guesstimate.categoryDistribution is defined %}
+    var ctx = document.getElementById('categoryChart').getContext('2d');
+    var categoryLabels = [];
+    var categoryData = [];
+    {% for category in project.guesstimate.categoryDistribution %}
+        categoryLabels.push('{{ category.categoryLabel }}');
+        categoryData.push({{ category.time }});
+    {% endfor %}
+    new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: categoryLabels,
+            datasets: [{
+                data: categoryData,
+                backgroundColor: [
+                    '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'right'
+                }
+            }
+        }
+    });
+    {% endif %}
+});
+</script>
+{% endblock %}

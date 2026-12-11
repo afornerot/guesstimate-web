@@ -102,6 +102,11 @@ class GuesstimateService
         ]), true);
     }
 
+    public function getSummary(Project $project): array
+    {
+        return $this->getProject($project);
+    }
+
     public function addProject(Project $project): string
     {
         $filesystem = new Filesystem();

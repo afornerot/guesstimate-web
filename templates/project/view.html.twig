@@ -15,6 +15,7 @@
 
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center gap-2">
+            <a href="{{ path('app_project_summary', {id: project.project.id}) }}" class="btn btn-primary">Synthèse Client</a>
             <a href="{{ path(routesubmit,{idProject: project.project.id}) }}" class="btn btn-success">Ajouter</a>
             <form action="{{ path('app_project_import', {id: project.project.id}) }}" method="POST" enctype="multipart/form-data" class="d-flex align-items-center gap-2 mb-0">
                 <input type="file" name="yaml_file" accept=".yml,.yaml" class="form-control form-control-sm" style="width: auto;" required>
